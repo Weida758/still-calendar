@@ -1,0 +1,35 @@
+# Local calendar data and exports
+/data/
+*.dat
+*.sqlite
+*.sqlite3*
+*.db
+*.db-*
+still-calendar-*.json
+
+# Build outputs and local prototypes
+/release/
+/prototype/
+build/
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+*.zip
+
+# Local screenshots, diagnostics, and editor files
+/desktop/previews/
+/*.png
+/*.jpg
+/*.jpeg
+/*.png.txt
+*.log
+*.tmp
+.vs/
+.vscode/
+*.user
+__pycache__/
+*.pyc
+.env
+.env.*
