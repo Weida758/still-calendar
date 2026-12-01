@@ -52,7 +52,7 @@ namespace StillCalendar
                 foreach (Block exception in series.Overrides ?? new List<Block>())
                 {
                     skip.Add(exception.OccurrenceDate);
-                    if (ParseKey(exception.OccurrenceDate) <= endDate && exception.LocalStart < until && exception.LocalEnd > from)
+                    if (ParseKey(exception.OccurrenceDate) <= endDate && exception.LocalStart.Date <= endDate && exception.LocalStart < until && exception.LocalEnd > from)
                     {
                         Block instance = exception.Copy(); instance.SourceSeriesId = series.Id; instance.RepeatWeekly = true; instance.RepeatUntil = series.RepeatUntil; result.Add(instance);
                     }
@@ -98,6 +98,40 @@ namespace StillCalendar
             return TimeZoneInfo.ConvertTimeToUtc(local, zone);
         }
 
+        public static CalendarFile SetRepeatEnd(CalendarFile current, string seriesId, DateTime? lastDate)
+        {
+            CalendarFile next = current.Copy();
+            FindSeries(next, seriesId).RepeatUntil = lastDate.HasValue ? Key(lastDate.Value) : null;
+            next.Validate();
+            return next;
+        }
+
+        public static CalendarFile Resize(CalendarFile current, Block occurrence, bool startEdge, DateTime target, bool entireSeries)
+        {
+            if (!entireSeries)
+            {
+                Block replacement = occurrence.Copy();
+                BlockResize.SetEndpoint(replacement, startEdge, target);
+                return Change(current, occurrence, replacement, false, false);
+            }
+
+            CalendarFile next = current.Copy();
+            Block series = FindSeries(next, occurrence.SourceSeriesId);
+            DateTime originalEdge = startEdge ? occurrence.LocalStart : occurrence.LocalEnd;
+            DateTime seriesEdge = startEdge ? series.LocalStart : series.LocalEnd;
+            DateTime seriesTarget = seriesEdge.Date.AddDays((target.Date - originalEdge.Date).Days).Add(target.TimeOfDay);
+            BlockResize.SetEndpoint(series, startEdge, seriesTarget);
+            next.Validate();
+            return next;
+        }
+
+        private static Block FindSeries(CalendarFile calendar, string id)
+        {
+            Block series = calendar.Events.SingleOrDefault(block => block.Id == id && block.RepeatWeekly);
+            if (series == null) throw new InvalidDataException("This series no longer exists. Reopen the block and try again.");
+            return series;
+        }
+
         public static CalendarFile Change(CalendarFile current, Block original, Block replacement, bool deleting, bool entireSeries)
         {
             CalendarFile next = current.Copy();
@@ -108,8 +142,7 @@ namespace StillCalendar
             }
             else
             {
-                Block series = next.Events.SingleOrDefault(b => b.Id == original.SourceSeriesId && b.RepeatWeekly);
-                if (series == null) throw new InvalidDataException("This series no longer exists. Reopen the block and try again.");
+                Block series = FindSeries(next, original.SourceSeriesId);
                 if (entireSeries)
                 {
                     if (deleting) next.Events.Remove(series);

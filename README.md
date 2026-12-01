@@ -12,7 +12,8 @@ To update an existing copy, close the app and replace the executable and its con
 
 - Use **Month**, **Week**, **Day**, or **Planner** to view your schedule. Select a date heading in the calendar to open its day view.
 - Choose **New block**, click an empty time, or drag over a time range. Blocks support dates, times, all-day scheduling, colors, and notes. An all-day block includes the selected end date.
-- Enable **Repeat weekly** to repeat on the same weekday and local time. Leave **Until** blank for an ongoing series. To stop future repeats and keep past occurrences, edit the entire series and set its end date.
+- Enable **Repeat weekly** to repeat on the same weekday and local time. Set **Repeat end date** to the last date the series may start a block. Right-click a repeating block and select **Set repeat end date** to change the cutoff directly.
+- In **Week** or **Day**, drag the top or bottom edge of a timed block to adjust its start or end in five-minute steps. Press **Esc** to cancel the drag. For a repeating block, choose whether the resize applies to the selected occurrence or regular occurrences in the series.
 - Select a block to edit or delete it. For a repeating block, choose whether the change applies to one occurrence or the entire series.
 - Resolved blocks stay on the calendar. Still calculates their status from their end time.
 

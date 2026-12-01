@@ -129,6 +129,7 @@ namespace StillCalendar
         }
         private void Shortcuts(object sender, KeyEventArgs e)
         {
+            if (Mouse.Captured is System.Windows.Controls.Primitives.Thumb) return;
             if (Keyboard.Modifiers != ModifierKeys.None || e.OriginalSource is TextBox) return;
             if (e.Key == Key.F1) { Help(); e.Handled = true; }
             if (e.Key == Key.N) { CreateCurrentItem(); e.Handled = true; }
@@ -211,6 +212,7 @@ namespace StillCalendar
             if (!String.IsNullOrEmpty(block.SourceSeriesId)) description += " · Repeats weekly";
             if (!String.IsNullOrEmpty(block.Notes)) description += "\n" + block.Notes;
             button.ToolTip = description;
+            button.ContextMenu = RepeatMenu(block);
             System.Windows.Automation.AutomationProperties.SetName(button, block.Title + ", " + block.TimeLabel + ", " + status);
             return button;
         }
@@ -258,6 +260,7 @@ namespace StillCalendar
                     string status = block.StateAt(DateTime.Now); TextBlock tag = Theme.Text(status == "Resolved" ? "✓ Resolved" : status, 10, Theme.BlockInk(block.Color)); tag.HorizontalAlignment = HorizontalAlignment.Right; Theme.Place(card, tag, 0, 2);
                     Button button = Theme.Button(card, delegate { Edit(block, block.LocalStart, block.LocalEnd, block.AllDay); }); button.Background = Theme.BlockBackground(block.Color); button.BorderThickness = new Thickness(0); button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.Margin = new Thickness(0, 0, 0, 7); button.Padding = new Thickness(13, 12, 13, 12);
                     System.Windows.Automation.AutomationProperties.SetName(button, block.Title + ", " + block.TimeLabel + ", " + status);
+                    button.ContextMenu = RepeatMenu(block);
                     blocks.Children.Add(button);
                 }
                 Button add = Theme.Button("Add block", delegate { Edit(null, DefaultStart(day), null, false); });
@@ -302,7 +305,7 @@ namespace StillCalendar
                 for (int half = 0; half < 48; half++) { Border line = new Border { Height = 1, Background = half % 2 == 0 ? Theme.Line : Theme.Brush("#F1F4EC"), IsHitTestVisible = false }; Canvas.SetTop(line, half * HourHeight / 2); canvas.Children.Add(line); }
                 foreach (Placement placement in layout)
                 {
-                    Button button = EventButton(placement.Block, placement.End - placement.Start < 40); double height = Math.Max(18, (placement.End - placement.Start) / 60 * HourHeight - 3); button.Height = height; Canvas.SetTop(button, placement.Start / 60 * HourHeight); button.Tag = placement; canvas.Children.Add(button);
+                    canvas.Children.Add(TimelineBlock(canvas, day, placement));
                 }
                 if (day == DateTime.Today)
                 {
@@ -312,9 +315,14 @@ namespace StillCalendar
                 {
                     foreach (UIElement element in canvas.Children)
                     {
-                        Button block = element as Button;
-                        if (block != null) { Placement placement = (Placement)block.Tag; block.Width = Math.Max(12, canvas.ActualWidth / placement.Columns - 7); Canvas.SetLeft(block, canvas.ActualWidth * placement.Column / placement.Columns + 4); }
-                        else { FrameworkElement line = element as FrameworkElement; if (line != null) line.Width = canvas.ActualWidth; }
+                        Grid tile = element as Grid;
+                        if (tile != null)
+                        {
+                            Placement placement = (Placement)tile.Tag;
+                            tile.Width = Math.Max(12, canvas.ActualWidth / placement.Columns - 7);
+                            Canvas.SetLeft(tile, canvas.ActualWidth * placement.Column / placement.Columns + 4);
+                        }
+                        else if (Panel.GetZIndex(element) < 4 && element is FrameworkElement line) line.Width = canvas.ActualWidth;
                     }
                 };
                 canvas.SizeChanged += delegate { size(); };
@@ -334,7 +342,8 @@ namespace StillCalendar
             Func<double, double> minutes = y => Math.Min(1425, Math.Max(0, Math.Floor(y / HourHeight * 60 / 15) * 15));
             canvas.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
             {
-                if (e.Handled || FindParent<Button>(e.OriginalSource as DependencyObject) != null) return;
+                DependencyObject source = e.OriginalSource as DependencyObject;
+                if (e.Handled || FindParent<Button>(source) != null || FindParent<System.Windows.Controls.Primitives.Thumb>(source) != null) return;
                 first = last = minutes(e.GetPosition(canvas).Y); selection = new Border { Background = Theme.Brush("#DCE9CF"), BorderBrush = Theme.Brush("#7C9B6D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Width = Math.Max(10, canvas.ActualWidth - 6), Height = HourHeight / 4, IsHitTestVisible = false }; Canvas.SetLeft(selection, 3); Canvas.SetTop(selection, first / 60 * HourHeight); Panel.SetZIndex(selection, 3); canvas.Children.Add(selection); canvas.CaptureMouse(); e.Handled = true;
             };
             canvas.MouseMove += delegate(object sender, MouseEventArgs e)
@@ -396,7 +405,8 @@ namespace StillCalendar
         {
             MessageBox.Show(this,
                 "N    New block or task\nT    Today\n← / →    Previous or next calendar period\nEsc    Close an editor\nF1    Help\n\n" +
-                "Select or drag an empty time slot to create a block. Select a date heading to open its day view.\n\n" +
+                "Select or drag an empty time slot to create a block. In Week or Day, drag a timed block's top or bottom edge to resize it. Press Esc to cancel a drag.\n\n" +
+                "Right-click a repeating block to set its repeat end date.\n\n" +
                 "Tasks are due at the end of their selected day. Still keeps unfinished tasks and marks them Late. It removes completed tasks after their due date, while open or at the next launch.\n\n" +
                 "Data file\n" + store.FilePath,
                 "Still Calendar " + typeof(MainWindow).Assembly.GetName().Version.ToString(3), MessageBoxButton.OK, MessageBoxImage.Information);

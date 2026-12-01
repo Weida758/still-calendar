@@ -59,6 +59,29 @@ namespace StillCalendar
             replacement = month[2].Copy(); replacement.RepeatUntil = Recurrence.Key(day.AddDays(7));
             CalendarFile ended = Recurrence.Change(file, month[2], replacement, false, true);
             check(Recurrence.Between(ended.Events, day, day.AddDays(35)).Count == 2, "Ending repeats before the selected occurrence preserves earlier history");
+            CalendarFile dated = Recurrence.SetRepeatEnd(edited, series.Id, day.AddDays(14));
+            List<Block> datedBlocks = Recurrence.Between(dated.Events, day, day.AddDays(35));
+            check(datedBlocks.Select(b => b.LocalStart.Date).SequenceEqual(new[] { day, day.AddDays(14) }),
+                "Setting a repeat end date removes later occurrences, including blocks moved after the cutoff");
+            CalendarFile reopened = Recurrence.SetRepeatEnd(dated, series.Id, null);
+            check(Recurrence.Between(reopened.Events, day, day.AddDays(28)).Count == 4,
+                "Clearing the end date restores future repeats and individually edited occurrences");
+            bool rejectedDeadline = false;
+            try { Recurrence.SetRepeatEnd(file, series.Id, day.AddDays(-1)); }
+            catch (InvalidDataException) { rejectedDeadline = true; }
+            check(rejectedDeadline && file.Events[0].RepeatUntil == null, "Rejecting an end date before the series start preserves the original calendar");
+
+            DateTime later = month[1].LocalStart.AddMinutes(25);
+            CalendarFile resizedOccurrence = Recurrence.Resize(file, month[1], true, later, false);
+            List<Block> resizedOccurrences = Recurrence.Between(resizedOccurrence.Events, day, day.AddDays(21));
+            check(resizedOccurrences[1].LocalStart == later && resizedOccurrences[1].End == month[1].End && resizedOccurrences[2].Start == month[2].Start,
+                "Resizing one occurrence changes only the requested edge of that occurrence");
+            Block anchor = datedBlocks[1];
+            CalendarFile resizedSeries = Recurrence.Resize(dated, anchor, false, anchor.LocalEnd.AddMinutes(20), true);
+            Block storedSeries = resizedSeries.Events.Single();
+            check(storedSeries.Start == series.Start && storedSeries.LocalEnd == series.LocalEnd.AddMinutes(20) &&
+                  storedSeries.RepeatUntil == Recurrence.Key(day.AddDays(14)) && storedSeries.Overrides.Single().Start == editedInstance.Start,
+                "Resizing the series keeps its cutoff, the opposite edge, and individual edits");
             CalendarFile removedSeries = Recurrence.Change(edited, editedInstance, null, true, true); check(removedSeries.Events.Count == 0, "Deleting an entire series also removes its individual exceptions");
             replacement = month[1].Copy(); replacement.RepeatWeekly = false;
             CalendarFile single = Recurrence.Change(edited, editedInstance, replacement, false, true);
