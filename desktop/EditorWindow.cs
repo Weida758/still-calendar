@@ -57,9 +57,9 @@ namespace StillCalendar
             Grid recurrence = new Grid { Margin = new Thickness(0, 17, 0, 0) }; recurrence.ColumnDefinitions.Add(new ColumnDefinition()); recurrence.ColumnDefinitions.Add(new ColumnDefinition());
             repeatWeekly = new CheckBox { Content = "Repeat weekly", IsChecked = block != null && block.RepeatWeekly, VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.Ink, FontSize = 12 };
             System.Windows.Automation.AutomationProperties.SetName(repeatWeekly, "Repeat weekly"); Theme.Place(recurrence, repeatWeekly, 0);
-            StackPanel untilGroup = new StackPanel { Margin = new Thickness(12, 0, 0, 0) }; untilGroup.Children.Add(Label("Until (optional)", 0));
+            StackPanel untilGroup = new StackPanel { Margin = new Thickness(12, 0, 0, 0) }; untilGroup.Children.Add(Label("Repeat end date (optional)", 0));
             repeatUntil = new DatePicker { Padding = new Thickness(4), FontSize = 12, DisplayDateStart = new DateTime(1900, 1, 1), DisplayDateEnd = new DateTime(9998, 12, 31), ToolTip = "Leave empty to repeat indefinitely. This date is included." };
-            System.Windows.Automation.AutomationProperties.SetName(repeatUntil, "Repeat until (optional)");
+            System.Windows.Automation.AutomationProperties.SetName(repeatUntil, "Repeat end date (optional)");
             if (block != null && !String.IsNullOrEmpty(block.RepeatUntil)) repeatUntil.SelectedDate = DateTime.ParseExact(block.RepeatUntil, "yyyy-MM-dd", CultureInfo.InvariantCulture);
             untilGroup.Children.Add(repeatUntil); Theme.Place(recurrence, untilGroup, 0, 1); form.Children.Add(recurrence);
             Action updateRepeat = delegate

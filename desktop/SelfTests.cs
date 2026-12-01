@@ -36,6 +36,16 @@ namespace StillCalendar
                 Check(overlap[0].Columns == 2 && overlap[1].Column == 1 && overlap[2].Columns == 1, "Overlaps share lanes; adjacent blocks use full width");
                 Block overnight = Make(day.AddHours(23), day.AddDays(1).AddHours(2));
                 Check(CalendarMath.Layout(new[] { overnight }, day)[0].End == 1440 && CalendarMath.Layout(new[] { overnight }, day.AddDays(1))[0].End == 120, "Overnight periods clip to each calendar day");
+                Block resize = Make(day.AddHours(8).AddMinutes(20), day.AddHours(9).AddMinutes(25));
+                Check(BlockResize.DragEndpoint(resize, day, true, -13) == resize.LocalStart.AddMinutes(-15) &&
+                      BlockResize.DragEndpoint(resize, day, false, 7) == resize.LocalEnd.AddMinutes(5),
+                      "Both resize handles snap changes to five-minute steps");
+                Check(BlockResize.DragEndpoint(resize, day, false, -600) == resize.LocalStart.AddMinutes(5) &&
+                      BlockResize.DragEndpoint(resize, day, true, 600) == resize.LocalEnd.AddMinutes(-5),
+                      "Dragging an edge cannot collapse or reverse a block");
+                Check(BlockResize.DragEndpoint(overnight, day, false, 20) == null &&
+                      BlockResize.DragEndpoint(overnight, day.AddDays(1), false, 20) == overnight.LocalEnd.AddMinutes(20),
+                      "Only the column showing an overnight block's actual edge can resize it");
                 Block bad = timed.Copy(); bad.Title = " "; Check(Invalid(bad), "Blank names are rejected"); bad = timed.Copy(); bad.End = bad.Start; Check(Invalid(bad), "Zero-duration periods are rejected"); bad = timed.Copy(); bad.Color = "invalid"; Check(Invalid(bad), "Unsupported colors are rejected");
                 Check(EditorWindow.ParseTime("17:30").TotalMinutes == 1050 && EditorWindow.ParseTime("9:15 AM").TotalMinutes == 555, "The native editor accepts 24-hour and AM/PM times");
                 bool invalidTime = false; try { EditorWindow.ParseTime("25:60"); } catch (FormatException) { invalidTime = true; } Check(invalidTime, "Invalid clock times are rejected");
