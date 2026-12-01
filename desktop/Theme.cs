@@ -11,6 +11,11 @@ namespace StillCalendar
         public static Brush Brush(string value) { return (Brush)new BrushConverter().ConvertFromString(value); }
         public static Brush BlockBackground(string color) { return Brush(color == "blue" ? "#E6EDF6" : color == "peach" ? "#F9ECDF" : color == "lavender" ? "#EEEBF6" : color == "rose" ? "#F8E8E7" : "#E5EEE2"); }
         public static Brush BlockInk(string color) { return Brush(color == "blue" ? "#345375" : color == "peach" ? "#704825" : color == "lavender" ? "#584577" : color == "rose" ? "#753F47" : "#345435"); }
+        public static string RepeatSummary(Block block)
+        {
+            DateTime? endDate = block.RepeatEndDate;
+            return endDate.HasValue ? "Repeats weekly through " + endDate.Value.ToString("MMM d, yyyy") : "Repeats weekly · No end date";
+        }
         public static TextBlock Text(string value, double size, Brush color = null, bool bold = false)
         {
             return new TextBlock { Text = value, FontSize = size, Foreground = color ?? Ink, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
