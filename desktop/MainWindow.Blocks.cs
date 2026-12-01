@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -122,6 +121,27 @@ namespace StillCalendar
             dialog.ShowDialog();
         }
 
+        private void SetBlockDetails(Button button, Block block, string status)
+        {
+            string description = block.Title + "\n" + block.TimeLabel + "\n" + status;
+            string accessibleName = block.Title + ", " + block.TimeLabel + ", " + status;
+            if (block.RepeatWeekly)
+            {
+                string summary = Theme.RepeatSummary(block);
+                description += "\n" + summary;
+                accessibleName += ", " + summary;
+            }
+            if (!String.IsNullOrEmpty(block.Notes)) description += "\n" + block.Notes;
+            button.ToolTip = description;
+            AutomationProperties.SetName(button, accessibleName);
+            button.ContextMenu = RepeatMenu(block);
+        }
+
+        private static string RepeatEndConfirmation(DateTime? date)
+        {
+            return date.HasValue ? "Repeat end date saved · " + date.Value.ToString("MMM d, yyyy") : "Repeat end date cleared";
+        }
+
         private ContextMenu RepeatMenu(Block block)
         {
             if (String.IsNullOrEmpty(block.SourceSeriesId)) return null;
@@ -141,11 +161,11 @@ namespace StillCalendar
             hint.Margin = new Thickness(0, 8, 0, 15); content.Children.Add(hint);
             DatePicker date = new DatePicker
             {
-                SelectedDateFormat = DatePickerFormat.Long, DisplayDate = block.LocalStart.Date,
+                SelectedDateFormat = DatePickerFormat.Long, DisplayDate = block.RepeatEndDate ?? block.LocalStart.Date,
+                SelectedDate = block.RepeatEndDate,
                 DisplayDateStart = new DateTime(1900, 1, 1), DisplayDateEnd = new DateTime(9998, 12, 31),
                 Margin = new Thickness(0, 0, 0, 8)
             };
-            if (!String.IsNullOrEmpty(block.RepeatUntil)) date.SelectedDate = DateTime.ParseExact(block.RepeatUntil, "yyyy-MM-dd", CultureInfo.InvariantCulture);
             AutomationProperties.SetName(date, "Repeat end date");
             content.Children.Add(date);
             CheckBox noEnd = new CheckBox { Content = "Repeat indefinitely", Margin = new Thickness(0, 2, 0, 10) };
@@ -165,11 +185,21 @@ namespace StillCalendar
                     errorText.Text = "Choose an end date or select Repeat indefinitely.";
                     return;
                 }
-                try { CommitCalendar(Recurrence.SetRepeatEnd(data, block.SourceSeriesId, indefinite ? null : date.SelectedDate)); dialog.DialogResult = true; }
+                DateTime? selected = indefinite ? null : date.SelectedDate;
+                try
+                {
+                    SaveRepeatEnd(block.SourceSeriesId, selected);
+                    dialog.DialogResult = true;
+                }
                 catch (Exception error) { errorText.Text = error.Message; }
             }, true);
             save.Margin = new Thickness(8, 0, 0, 0); save.IsDefault = true; actions.Children.Add(save);
             dialog.ShowDialog();
+        }
+
+        internal void SaveRepeatEnd(string seriesId, DateTime? date)
+        {
+            CommitCalendar(Recurrence.SetRepeatEnd(data, seriesId, date), RepeatEndConfirmation(date));
         }
 
         private Window BlockDialog(string title)
