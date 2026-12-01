@@ -26,6 +26,7 @@ namespace StillCalendar
         private readonly Button createButton;
         private readonly TextBlock heading, period, saveStatus;
         private string storageError;
+        private string saveConfirmation;
         private readonly Border calendarHost;
         private readonly System.Windows.Controls.Calendar picker;
         private readonly DispatcherTimer timer;
@@ -79,7 +80,11 @@ namespace StillCalendar
             period = Theme.Text("", 11, Theme.Muted); period.Margin = new Thickness(12, 0, 0, 0); dateControls.Children.Add(period); Theme.Place(toolbar, dateControls, 0);
             viewButtons = new StackPanel { Orientation = Orientation.Horizontal }; Border switcher = Theme.Card(viewButtons, new Thickness(3), Theme.Brush("#F0F3EB")); switcher.CornerRadius = new CornerRadius(7); Theme.Place(toolbar, switcher, 0, 1); Theme.Place(main, toolbar, 1);
             calendarHost = Theme.Card(null, new Thickness(0)); calendarHost.ClipToBounds = true; Theme.Place(main, calendarHost, 2);
-            saveStatus = Theme.Text("", 11, Theme.Muted); saveStatus.HorizontalAlignment = HorizontalAlignment.Right; Theme.Place(main, saveStatus, 3);
+            saveStatus = Theme.Text("", 11, Theme.Muted);
+            saveStatus.Name = "SaveStatus";
+            saveStatus.HorizontalAlignment = HorizontalAlignment.Right;
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(saveStatus, System.Windows.Automation.AutomationLiveSetting.Polite);
+            Theme.Place(main, saveStatus, 3);
             PreviewKeyDown += Shortcuts;
             timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; timer.Tick += delegate { if (OwnedWindows.Count == 0 && Mouse.Captured == null) RunOpenChecks(); }; timer.Start();
             Activated += delegate { if (OwnedWindows.Count == 0) RunOpenChecks(); };
@@ -105,7 +110,7 @@ namespace StillCalendar
                 string revision = store.Revision();
                 if (revision == diskRevision) return false;
                 if (revision == "missing" && (data.Events.Count > 0 || data.Tasks.Count > 0)) throw new IOException("The saved calendar file is missing. The current schedule and tasks have been kept in this window.");
-                CalendarFile saved = store.Load(); data = saved; diskRevision = revision; storageError = null; Render(); return true;
+                CalendarFile saved = store.Load(); data = saved; diskRevision = revision; storageError = null; saveConfirmation = null; Render(); return true;
             }
             catch (Exception error)
             {
@@ -177,7 +182,7 @@ namespace StillCalendar
             signature = CurrentSignature();
             if (storageError == null)
             {
-                saveStatus.Text = !watchSavedData ? "Preview" : diskRevision == "missing" ? "Local calendar" : "Saved locally";
+                saveStatus.Text = saveConfirmation ?? (!watchSavedData ? "Preview" : diskRevision == "missing" ? "Local calendar" : "Saved locally");
                 saveStatus.Foreground = Theme.Muted;
                 saveStatus.ToolTip = store.FilePath;
             }
@@ -208,12 +213,7 @@ namespace StillCalendar
             button.Background = Theme.BlockBackground(block.Color); button.Foreground = Theme.BlockInk(block.Color);
             button.BorderThickness = new Thickness(0); button.Padding = new Thickness(8, compact ? 4 : 7, 6, 4);
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.VerticalContentAlignment = VerticalAlignment.Top; button.ClipToBounds = true;
-            string description = block.Title + "\n" + block.TimeLabel + "\n" + status;
-            if (!String.IsNullOrEmpty(block.SourceSeriesId)) description += " · Repeats weekly";
-            if (!String.IsNullOrEmpty(block.Notes)) description += "\n" + block.Notes;
-            button.ToolTip = description;
-            button.ContextMenu = RepeatMenu(block);
-            System.Windows.Automation.AutomationProperties.SetName(button, block.Title + ", " + block.TimeLabel + ", " + status);
+            SetBlockDetails(button, block, status);
             return button;
         }
         private UIElement RenderMonth()
@@ -256,11 +256,24 @@ namespace StillCalendar
                 foreach (Block block in events)
                 {
                     Grid card = new Grid(); card.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(132) }); card.ColumnDefinitions.Add(new ColumnDefinition()); card.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-                    Theme.Place(card, Theme.Text(block.TimeLabel, 11, Theme.BlockInk(block.Color)), 0); StackPanel text = new StackPanel(); text.Children.Add(Theme.Text((String.IsNullOrEmpty(block.SourceSeriesId) ? "" : "↻ ") + block.Title, 12, Theme.BlockInk(block.Color), true)); if (!String.IsNullOrWhiteSpace(block.Notes)) { TextBlock note = Theme.Text(block.Notes, 10, Theme.BlockInk(block.Color)); note.MaxHeight = 28; note.Margin = new Thickness(0, 5, 0, 0); text.Children.Add(note); } Theme.Place(card, text, 0, 1);
+                    Theme.Place(card, Theme.Text(block.TimeLabel, 11, Theme.BlockInk(block.Color)), 0);
+                    StackPanel text = new StackPanel();
+                    text.Children.Add(Theme.Text((String.IsNullOrEmpty(block.SourceSeriesId) ? "" : "↻ ") + block.Title, 12, Theme.BlockInk(block.Color), true));
+                    if (block.RepeatEndDate.HasValue)
+                    {
+                        TextBlock repeat = Theme.Text(Theme.RepeatSummary(block), 11, Theme.BlockInk(block.Color));
+                        repeat.Margin = new Thickness(0, 4, 0, 0);
+                        text.Children.Add(repeat);
+                    }
+                    if (!String.IsNullOrWhiteSpace(block.Notes))
+                    {
+                        TextBlock note = Theme.Text(block.Notes, 10, Theme.BlockInk(block.Color));
+                        note.MaxHeight = 28; note.Margin = new Thickness(0, 5, 0, 0); text.Children.Add(note);
+                    }
+                    Theme.Place(card, text, 0, 1);
                     string status = block.StateAt(DateTime.Now); TextBlock tag = Theme.Text(status == "Resolved" ? "✓ Resolved" : status, 10, Theme.BlockInk(block.Color)); tag.HorizontalAlignment = HorizontalAlignment.Right; Theme.Place(card, tag, 0, 2);
                     Button button = Theme.Button(card, delegate { Edit(block, block.LocalStart, block.LocalEnd, block.AllDay); }); button.Background = Theme.BlockBackground(block.Color); button.BorderThickness = new Thickness(0); button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.Margin = new Thickness(0, 0, 0, 7); button.Padding = new Thickness(13, 12, 13, 12);
-                    System.Windows.Automation.AutomationProperties.SetName(button, block.Title + ", " + block.TimeLabel + ", " + status);
-                    button.ContextMenu = RepeatMenu(block);
+                    SetBlockDetails(button, block, status);
                     blocks.Children.Add(button);
                 }
                 Button add = Theme.Button("Add block", delegate { Edit(null, DefaultStart(day), null, false); });
@@ -370,7 +383,16 @@ namespace StillCalendar
             {
                 try
                 {
-                    CommitCalendar(Recurrence.Change(data, original, replacement, deleting, entireSeries)); return true;
+                    CalendarFile candidate = Recurrence.Change(data, original, replacement, deleting, entireSeries);
+                    string confirmation = null;
+                    if (!deleting && replacement.RepeatWeekly &&
+                        (original == null || String.IsNullOrEmpty(original.SourceSeriesId) || entireSeries) &&
+                        !String.Equals(original?.RepeatUntil, replacement.RepeatUntil, StringComparison.Ordinal))
+                    {
+                        confirmation = RepeatEndConfirmation(replacement.RepeatEndDate);
+                    }
+                    CommitCalendar(candidate, confirmation);
+                    return true;
                 }
                 catch (Exception error) { SetStorageError("Changes were not saved", error.Message); editor.ShowSaveError("Could not save. Your draft is still here. " + error.Message); return false; }
             };

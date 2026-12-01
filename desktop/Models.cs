@@ -29,6 +29,15 @@ namespace StillCalendar
 
         public DateTime LocalStart { get { return Decode(Start, AllDay); } }
         public DateTime LocalEnd { get { return Decode(End, AllDay); } }
+        public DateTime? RepeatEndDate
+        {
+            get
+            {
+                return String.IsNullOrEmpty(RepeatUntil)
+                    ? (DateTime?)null
+                    : DateTime.ParseExact(RepeatUntil, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            }
+        }
 
         public static DateTime Decode(string value, bool allDay)
         {

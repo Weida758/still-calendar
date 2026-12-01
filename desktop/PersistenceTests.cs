@@ -25,6 +25,15 @@ namespace StillCalendar
                 check(window.RefreshSavedData() && window.LoadedBlockCount == 2 && window.VisibleOccurrenceCount == 2, "An open window reloads changes made to its saved calendar");
                 check(!window.RefreshSavedData(), "Unchanged saved data does not rebuild the window");
                 foreach (string view in new[] { "Month", "Week", "Day", "Planner" }) { window.SetView(view); check(window.VisibleOccurrenceCount >= 2, "Saved classes appear in the native " + view + " view"); }
+                TextBlock saveStatus = (TextBlock)LogicalTreeHelper.FindLogicalNode(window, "SaveStatus");
+                DateTime endDate = day.AddDays(14);
+                window.SaveRepeatEnd(saved.Events[0].Id, endDate);
+                check(new CalendarStore(folder).Load().Events[0].RepeatEndDate == endDate &&
+                      saveStatus.Text.Contains(endDate.ToString("MMM d, yyyy")),
+                      "Saving a repeat end date persists the date and shows it in the confirmation");
+                window.SaveRepeatEnd(saved.Events[0].Id, null);
+                check(!store.Load().Events[0].RepeatEndDate.HasValue && saveStatus.Text == "Repeat end date cleared",
+                      "Clearing the repeat end date persists the change and confirms it");
                 File.Delete(store.FilePath); check(!window.RefreshSavedData() && window.LoadedBlockCount == 2, "A missing file does not silently replace a populated window with an empty calendar");
                 store.Save(saved);
             }

@@ -126,6 +126,7 @@ namespace StillCalendar
             data.Events[1].RepeatWeekly = true;
             data.Events[1].Start = Block.Encode(monday.AddDays(-13).AddHours(10), false);
             data.Events[1].End = Block.Encode(monday.AddDays(-13).AddHours(12), false);
+            data.Events[1].RepeatUntil = Recurrence.Key(monday.AddDays(15));
             data.Tasks.Add(new DeadlineTask { Id = "demo-late", Title = "Review lecture notes", DueDate = Recurrence.Key(DateTime.Today.AddDays(-1)) });
             data.Tasks.Add(new DeadlineTask { Id = "demo-today", Title = "Submit the assignment", DueDate = Recurrence.Key(DateTime.Today) });
             data.Tasks.Add(new DeadlineTask { Id = "demo-next", Title = "Finish the reading", DueDate = Recurrence.Key(DateTime.Today.AddDays(2)) });

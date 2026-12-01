@@ -32,7 +32,9 @@ namespace StillCalendar
             bool occurrence = block != null && !String.IsNullOrEmpty(block.SourceSeriesId);
             if (occurrence)
             {
-                form.Children.Add(Label("Apply changes to", 0));
+                TextBlock repeatSummary = Theme.Text(Theme.RepeatSummary(block), 13, Theme.Muted);
+                form.Children.Add(repeatSummary);
+                form.Children.Add(Label("Apply changes to", 13));
                 editScope = new ComboBox { ItemsSource = new[] { "Only this occurrence", "Entire series" }, SelectedIndex = 0, Padding = new Thickness(8), FontSize = 12 };
                 System.Windows.Automation.AutomationProperties.SetName(editScope, "Apply changes to"); form.Children.Add(editScope);
             }
@@ -60,7 +62,7 @@ namespace StillCalendar
             StackPanel untilGroup = new StackPanel { Margin = new Thickness(12, 0, 0, 0) }; untilGroup.Children.Add(Label("Repeat end date (optional)", 0));
             repeatUntil = new DatePicker { Padding = new Thickness(4), FontSize = 12, DisplayDateStart = new DateTime(1900, 1, 1), DisplayDateEnd = new DateTime(9998, 12, 31), ToolTip = "Leave empty to repeat indefinitely. This date is included." };
             System.Windows.Automation.AutomationProperties.SetName(repeatUntil, "Repeat end date (optional)");
-            if (block != null && !String.IsNullOrEmpty(block.RepeatUntil)) repeatUntil.SelectedDate = DateTime.ParseExact(block.RepeatUntil, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (block != null) repeatUntil.SelectedDate = block.RepeatEndDate;
             untilGroup.Children.Add(repeatUntil); Theme.Place(recurrence, untilGroup, 0, 1); form.Children.Add(recurrence);
             Action updateRepeat = delegate
             {

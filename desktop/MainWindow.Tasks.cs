@@ -11,11 +11,21 @@ namespace StillCalendar
     {
         private readonly bool enableTaskMaintenance;
         public int LoadedTaskCount { get { return data.Tasks.Count; } }
-        private void CommitCalendar(CalendarFile candidate)
+        private void CommitCalendar(CalendarFile candidate, string confirmation = null)
         {
             if (watchSavedData && store.Revision() != diskRevision) throw new IOException("The saved calendar changed. Close this editor and reopen it to avoid overwriting those changes.");
             TaskLifecycle.RemoveExpiredCompleted(candidate, DateTime.Now);
-            store.Save(candidate); diskRevision = store.Revision(); data = candidate; storageError = null; Render();
+            store.Save(candidate);
+            diskRevision = store.Revision();
+            data = candidate;
+            storageError = null;
+            saveConfirmation = confirmation;
+            Render();
+            if (confirmation != null)
+            {
+                var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(saveStatus);
+                if (peer != null) peer.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+            }
         }
         public int ProcessTaskDeadlines(DateTime now)
         {
