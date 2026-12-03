@@ -51,7 +51,3 @@ Building from source requires Windows, a .NET SDK, and the .NET Framework 4.8 De
 ```
 
 The release script builds and runs the checks, then writes Windows and source ZIPs and SHA-256 checksums to `release/`. Both ZIPs use explicit file lists so customer data, backups, and local diagnostic files stay out of the distribution.
-
-## Contributing
-
-For each feature or fix, run the relevant native checks, review the staged files, then commit and push the change to GitHub. Keep real calendars, backups, screenshots with personal data, credentials, and generated binaries out of Git. Use synthetic data in tests and examples.
